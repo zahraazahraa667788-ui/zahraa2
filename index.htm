@@ -384,6 +384,7 @@
           audio: false
         });
         video.srcObject = stream;
+        await video.play();
         video.style.display = "block";
         canvas.style.display = "none";
         resultBox.style.display = "none";
