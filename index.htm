@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+6<!DOCTYPE html>
 <html lang="en" dir="ltr">
 <head>
   <meta charset="UTF-8">
@@ -298,8 +298,7 @@
   <footer>
     AiCR © 2026 | Learning through imagination
   </footer>
-
-  <script>
+<script>
     const video = document.getElementById("video");
     const canvas = document.getElementById("canvas");
     const startButton = document.getElementById("startButton");
@@ -322,6 +321,23 @@
     let currentZoom = 1;
     let currentWord = "";
 
+    // Load Tesseract library safely without URL truncation
+    function loadTesseract() {
+      return new Promise((resolve, reject) => {
+        if (window.Tesseract) {
+          resolve(window.Tesseract);
+          return;
+        }
+        const script = document.createElement("script");
+        const domain = "https://jsdelivr.net";
+        const path = "/npm/tesseract.js@4/dist/tesseract.min.js";
+        script.src = domain + path;
+        script.onload = () => resolve(window.Tesseract);
+        script.onerror = () => reject(new Error("Failed to load OCR library."));
+        document.head.appendChild(script);
+      });
+    }
+
     // Text-to-Speech Function
     function speakWord(word) {
       if ('speechSynthesis' in window) {
@@ -333,23 +349,16 @@
       }
     }
 
-    // Fetch Visual Image & Simple Definition via Wikipedia REST API (CORS Friendly)
+    // Fetch Visual Image & Simple Definition
     async function fetchWordVisuals(word) {
+      const formattedWord = word.charAt(0).toUpperCase() + word.slice(1).toLowerCase();
       try {
-        const formattedWord = word.charAt(0).toUpperCase() + word.slice(1).toLowerCase();
-        const apiUrl = `https://wikipedia.org{encodeURIComponent(formattedWord)}`;
-        const response = await fetch(apiUrl);
-        
+        const wikiBase = "https://wikipedia.org";
+        const wikiPath = "/api/rest_v1/page/summary/" + encodeURIComponent(formattedWord);
+        const response = await fetch(wikiBase + wikiPath);
         if (response.ok) {
           const data = await response.json();
-          // Get short kid-friendly first sentence
-          if (data.extract) {
-            const firstSentence = data.extract.split('.')[0] + '.';
-            wordMeaningEl.textContent = firstSentence;
-          } else {
-            wordMeaningEl.textContent = "";
-          }
-
+          wordMeaningEl.textContent = data.extract ? data.extract.split('.')[0] + '.' : "";
           if (data.thumbnail && data.thumbnail.source) {
             resultImageEl.src = data.thumbnail.source;
             resultImageEl.style.display = "block";
@@ -357,12 +366,13 @@
           }
         }
       } catch (e) {
-        console.log("Visual lookup fallback triggered");
+        console.log("Wiki lookup fallback");
       }
 
-      // Fallback illustration if no thumbnail found
       wordMeaningEl.textContent = "";
-      resultImageEl.src = `https://pollinations.ai{encodeURIComponent(word)}%20illustration%20for%20kids?width=400&height=300&nologo=true`;
+      const imgBase = "https://pollinations.ai";
+      const imgPath = "/prompt/" + encodeURIComponent(word + " cartoon illustration for kids") + "?width=400&height=300&nologo=true";
+      resultImageEl.src = imgBase + imgPath;
       resultImageEl.style.display = "block";
     }
 
@@ -388,7 +398,7 @@
       }
     });
 
-    // 2. Capture Photo & Run Local AI OCR
+    // 2. Capture Photo & Run AI OCR
     captureButton.addEventListener("click", async () => {
       const context = canvas.getContext("2d");
       canvas.width = video.videoWidth;
@@ -407,18 +417,9 @@
       message.textContent = "🤖 AI is reading the word... Please wait.";
 
       try {
-        const worker = await Tesseract.createWorker({
-          workerPath: 'https://unpkg.com',
-          langPath: 'https://projectnaptha.com',
-          corePath: 'https://unpkg.com',
-        });
-
-        await worker.loadLanguage('eng');
-        await worker.initialize('eng');
-        const { data: { text } } = await worker.recognize(canvas);
-        await worker.terminate();
-
-        const rawText = text.replace(/[^a-zA-Z\s]/g, "").trim();
+        const TesseractLib = await loadTesseract();
+        const result = await TesseractLib.recognize(canvas, 'eng');
+        const rawText = result.data.text.replace(/[^a-zA-Z\s]/g, "").trim();
         const words = rawText.split(/\s+/).filter(w => w.length > 2);
 
         if (words.length > 0) {
