@@ -425,7 +425,7 @@
 
         if (words.length > 0) {
           currentWord = words.reduce((a, b) => a.length >= b.length ? a : b).toLowerCase();
-          detectedWordEl.textContent = currentWord;
+          detectedWordEl.textContent = "OCR: " + rawText;
           message.textContent = "✨ Found it! Loading picture...";
           await fetchWordVisuals(currentWord);
           resultBox.style.display = "block";
