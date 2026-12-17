@@ -329,7 +329,7 @@
           return;
         }
         const script = document.createElement("script");
-        const domain = "https://jsdelivr.net";
+        const domain = "https://cdn.jsdelivr.net";
         const path = "/npm/tesseract.js@4/dist/tesseract.min.js";
         script.src = domain + path;
         script.onload = () => resolve(window.Tesseract);
