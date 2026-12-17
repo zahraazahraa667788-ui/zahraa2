@@ -419,18 +419,51 @@
 
       try {
         const TesseractLib = await loadTesseract();
-        const result = await TesseractLib.recognize(canvas, 'eng');
-        const rawText = result.data.text.replace(/[^a-zA-Z\s]/g, "").trim();
-        const words = rawText.split(/\s+/).filter(w => w.length > 2);
 
-        if (words.length > 0) {
-          currentWord = words.reduce((a, b) => a.length >= b.length ? a : b).toLowerCase();
-          detectedWordEl.textContent = "OCR: " + rawText;
-          message.textContent = "✨ Found it! Loading picture...";
-          await fetchWordVisuals(currentWord);
-          resultBox.style.display = "block";
-          message.textContent = "🎉 Great job! Here is what AiCR found:";
-          speakWord(currentWord);
+const result = await TesseractLib.recognize(
+    canvas,
+    'eng',
+    {
+        tessedit_pageseg_mode: '7',
+        tessedit_char_whitelist:
+            'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz'
+    }
+);
+
+const candidates = (result.data.words || [])
+    .map(w => ({
+        text: w.text.trim(),
+        confidence: w.confidence
+    }))
+    .filter(w =>
+        /^[a-zA-Z]+$/.test(w.text) &&
+        w.confidence >= 40
+    )
+    .sort((a, b) => b.confidence - a.confidence);
+
+if (candidates.length > 0) {
+
+    currentWord = candidates[0].text.toLowerCase();
+
+    detectedWordEl.textContent = currentWord;
+
+    message.textContent = "✨ Found it! Loading picture...";
+
+    await fetchWordVisuals(currentWord);
+
+    resultBox.style.display = "block";
+
+    message.textContent =
+        "🎉 Great job! Here is what AiCR found:";
+
+    speakWord(currentWord);
+
+} else {
+
+    message.textContent =
+        "❌ Could not recognize the word clearly. Try again.";
+
+}
         } else {
           message.textContent = "❌ Could not read a clear word. Try zooming in or retaking the photo.";
         }
